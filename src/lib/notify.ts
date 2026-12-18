@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { toE164 } from "@/lib/phone";
 import { pushToUser } from "@/lib/push";
 import { envValue } from "@/lib/env";
+import { parseEmailList } from "@/lib/emails";
 import { parseBusinessPhone, quoteConfirmationText } from "@/lib/contact";
 
 // Outbound email (Resend), SMS (Twilio), and web push. In-app notifications are written by
@@ -12,7 +13,7 @@ import { parseBusinessPhone, quoteConfirmationText } from "@/lib/contact";
 export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 
 /** Sends an email through Resend. Returns a short, secret-free status for logs and the database. */
-async function sendEmail(to: string, subject: string, text: string): Promise<string> {
+async function sendEmail(to: string | string[], subject: string, text: string): Promise<string> {
   const apiKey = envValue("RESEND_API_KEY");
   const from = envValue("RESEND_FROM_EMAIL");
   if (!apiKey || !from) {
@@ -110,7 +111,8 @@ export async function notifyUser(
  */
 export async function notifyNewQuote(summary: string, name: string, town: string): Promise<string> {
   try {
-    const email = envValue("LEAD_ALERT_EMAIL") || "liftcrewnj@gmail.com";
+    // LEAD_ALERT_EMAIL may list several addresses separated by commas, e.g. a business and a personal inbox.
+    const email = parseEmailList(envValue("LEAD_ALERT_EMAIL"));
     const phone = toE164(envValue("LEAD_ALERT_PHONE"));
     const [status] = await Promise.all([
       sendEmail(
